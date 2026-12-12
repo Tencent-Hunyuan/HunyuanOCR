@@ -216,10 +216,9 @@ def _run_batch(args):
     total_start = time.perf_counter()
     count = 0
     type_counts = {}
-    for item in _iter_jsonl(args.input):
-        if args.max_requests is not None and count >= args.max_requests:
-            break
-
+    max_requests = args.max_requests
+    items = _iter_jsonl(args.input) if max_requests is None or max_requests > 0 else ()
+    for item in items:
         item_type = item.get("type", "unknown")
 
         if args.type_limits is not None:
@@ -251,6 +250,8 @@ def _run_batch(args):
         print()
         count += 1
         type_counts[item_type] = type_counts.get(item_type, 0) + 1
+        if max_requests is not None and count >= max_requests:
+            break
 
     summary = ", ".join(f"{t}={n}" for t, n in type_counts.items()) or "none"
     print(f"[total] {count} items ({summary}), elapsed: {time.perf_counter() - total_start:.3f}s")
