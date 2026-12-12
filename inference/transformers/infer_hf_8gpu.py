@@ -272,6 +272,10 @@ def build_stopping_criteria(
     return StoppingCriteriaList([TailRepetitionStop()])
 
 
+def _shard_path(output_base: str, gpu_id: int) -> str:
+    return f"{output_base}_{gpu_id + 1}.jsonl"
+
+
 # ============================================================================
 # Per-GPU worker (spawned as a separate process, one CUDA device per worker)
 # ============================================================================
@@ -334,7 +338,7 @@ def worker_main(
     #   - --task-type unset             → decide per-sample by matching the prompt
     doc_pp_enabled = (not a.no_doc_postprocess) and (force_doc_pp_gate is not False)
 
-    output_path = f"{a.output}_{gpu_id + 1}.jsonl"
+    output_path = _shard_path(a.output, gpu_id)
 
     # Resume from previous run: skip already-written lines.
     start_idx = 0
@@ -451,12 +455,12 @@ def worker_main(
 # ============================================================================
 # Merge helper
 # ============================================================================
-def merge_outputs(output_base: str, num_gpus: int):
+def merge_outputs(output_base: str, gpu_ids: list[int]):
     merged_path = f"{output_base}.merged.jsonl"
     total = 0
     with open(merged_path, "w", encoding="utf-8") as fout:
-        for gpu_id in range(1, num_gpus + 1):
-            part = f"{output_base}_{gpu_id}.jsonl"
+        for gpu_id in gpu_ids:
+            part = _shard_path(output_base, gpu_id)
             if not os.path.exists(part):
                 print(f"  [skip] {part} not found")
                 continue
@@ -501,7 +505,7 @@ def parse_args():
     p.add_argument("--model", default="your/path/to/HunyuanOCR", help="HunyuanOCR model directory")
     p.add_argument("--input", default="your/path/to/input.jsonl", help="input jsonl path")
     p.add_argument(
-        "--output", required=True, help="output base path (no .jsonl suffix); files: <output>_<gpu_id>.jsonl"
+        "--output", required=True, help="output base path (no .jsonl suffix); files: <output>_<physical GPU ID + 1>.jsonl"
     )
     p.add_argument("--num-gpus", type=int, default=8)
     p.add_argument(
@@ -566,7 +570,8 @@ def main():
     print(f"[info] gpus:     {gpu_ids}")
     print(f"[info] chunks:   {[len(c) for c in chunks]}")
     print(f"[info] model:    {args.model}")
-    print(f"[info] output:   {args.output}_<gpu_id>.jsonl")
+    shard_paths = ", ".join(_shard_path(args.output, gpu_id) for gpu_id in gpu_ids)
+    print(f"[info] output:   {shard_paths}")
     print(f"[info] dtype:    {args.dtype}  attn={args.attn_implementation}")
     print(f"[info] sampling: greedy (t=0), rep_penalty={args.repetition_penalty}, max_new_tokens={args.max_new_tokens}")
     print()
@@ -600,10 +605,10 @@ def main():
     elapsed = time.time() - t0
     print(f"\n[done] elapsed {elapsed:.1f}s  ({total / max(elapsed, 1):.2f} samples/s)")
     print(f"[done] exit codes: {exit_codes}")
-    print(f"[done] outputs:    {args.output}_[1-{world_size}].jsonl")
+    print(f"[done] outputs:    {shard_paths}")
 
     if args.merge:
-        merge_outputs(args.output, world_size)
+        merge_outputs(args.output, gpu_ids)
 
     # Propagate a non-zero exit if any worker failed.
     if any(code != 0 for code in exit_codes):
