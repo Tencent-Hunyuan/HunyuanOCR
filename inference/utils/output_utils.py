@@ -398,9 +398,11 @@ def apply_pattern_A(text, stats):
 #     like "x=1", existing math, and table rows are all skipped)
 #   - must contain '=' AND a real operator (÷ / × / "digit +/- digit")
 BARE_ARITH_LINE = re.compile(r"^[\d\s×÷+\-=.,()（）]+$")
-# Consume whole display blocks before matching arithmetic-only lines.
+# Code spans can contain literal math delimiters.
 BARE_ARITH_OR_DISPLAY = re.compile(
-    r"\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|^([^=\\$\n]*=[^\\$\n]*)$", re.MULTILINE
+    r"(?<!`)(?P<ticks>`+)(?!`)[^\n]*?(?<!`)(?P=ticks)(?!`)"
+    r"|\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|^(?P<line>[^=\\$\n]*=[^\\$\n]*)$",
+    re.MULTILINE,
 )
 
 
@@ -417,7 +419,7 @@ def _is_bare_arith(s):
 
 def apply_pattern_W(text, stats):
     def promote(match):
-        line = match.group(1)
+        line = match.group("line")
         if line is None or not _is_bare_arith(line):
             return match.group(0)
         s = line.strip()
