@@ -398,6 +398,10 @@ def apply_pattern_A(text, stats):
 #     like "x=1", existing math, and table rows are all skipped)
 #   - must contain '=' AND a real operator (÷ / × / "digit +/- digit")
 BARE_ARITH_LINE = re.compile(r"^[\d\s×÷+\-=.,()（）]+$")
+# Consume whole display blocks before matching arithmetic-only lines.
+BARE_ARITH_OR_DISPLAY = re.compile(
+    r"\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|^([^=\\$\n]*=[^\\$\n]*)$", re.MULTILINE
+)
 
 
 def _is_bare_arith(s):
@@ -412,26 +416,22 @@ def _is_bare_arith(s):
 
 
 def apply_pattern_W(text, stats):
-    out = []
-    for line in text.split("\n"):
-        if _is_bare_arith(line):
-            s = line.strip()
-            # A worksheet line often packs several INDEPENDENT drills separated by 2+
-            # spaces ("315÷3.5=90     31.2÷6=5.2"). GT stores each as a separate
-            # formula, so emit one $$..$$ per drill. Only split when every part is its
-            # own equation (contains '='); otherwise keep the line intact.
-            parts = [p.strip() for p in re.split(r"\s{2,}", s) if p.strip()]
-            if len(parts) >= 2 and all("=" in p for p in parts):
-                drills = parts
-            else:
-                drills = [s]
-            for d in drills:
-                d = d.replace("÷", r"\div ").replace("×", r"\times ")
-                out.append(f"$$ {d} $$")
-                stats["W_lines"] += 1
-        else:
-            out.append(line)
-    return "\n".join(out)
+    def promote(match):
+        line = match.group(1)
+        if line is None or not _is_bare_arith(line):
+            return match.group(0)
+        s = line.strip()
+        # Split worksheet drills only when every part is its own equation.
+        parts = [p.strip() for p in re.split(r"\s{2,}", s) if p.strip()]
+        drills = parts if len(parts) >= 2 and all("=" in p for p in parts) else [s]
+        out = []
+        for drill in drills:
+            equation = drill.replace("÷", r"\div ").replace("×", r"\times ")
+            out.append(f"$$ {equation} $$")
+        stats["W_lines"] += len(drills)
+        return "\n".join(out)
+
+    return BARE_ARITH_OR_DISPLAY.sub(promote, text)
 
 
 # ============== Pattern F — strip equation numbers ==============
