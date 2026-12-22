@@ -1,4 +1,4 @@
-"""Regression tests for the ``format3`` spotting parser.
+"""Regression tests for the spotting parsers and rewards.
 
 Run from the repository root::
 
@@ -86,6 +86,23 @@ class TestParseFormat3(unittest.TestCase):
             spotting._parse_format3("line1\nline2(1,2),(3,4)"),
             [("line1\nline2", 1, 2, 3, 4)],
         )
+
+
+class TestMultilineRefs(unittest.TestCase):
+    def test_multiline_region_counts_in_both_xml_formats(self):
+        references = (
+            "<ref>First\nline</ref><quad>(1,2),(3,4)</quad>"
+            "<ref>Next</ref><quad>(5,6),(7,8)</quad>",
+            "<quad><pos_1><pos_2><pos_3><pos_4></quad><ref>First\nline</ref>"
+            "<quad><pos_5><pos_6><pos_7><pos_8></quad><ref>Next</ref>",
+        )
+        full = "First line(1,2),(3,4)Next(5,6),(7,8)"
+        partial = "Next(5,6),(7,8)"
+        for ref in references:
+            with self.subTest(ref=ref):
+                # Whitespace is ignored for matching. Dropping a region is not.
+                self.assertEqual(spotting.process_spotting_task(full, ref)["reward"], 1.0)
+                self.assertLess(spotting.process_spotting_task(partial, ref)["reward"], 1.0)
 
 
 class TestSpottingReward(unittest.TestCase):

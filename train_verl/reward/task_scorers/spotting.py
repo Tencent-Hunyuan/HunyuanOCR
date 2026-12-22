@@ -66,7 +66,7 @@ def _parse_format1(text: str) -> list[tuple]:
             if not part.strip():
                 continue
             try:
-                ref_match = re.search(r"<ref>(.*?)</ref>", part)
+                ref_match = re.search(r"<ref>(.*?)</ref>", part, flags=re.DOTALL)
                 coord_match = re.search(r"<quad>\((\d+),(\d+)\),\((\d+),(\d+)\)", part)
                 if ref_match and coord_match:
                     content = ref_match.group(1).strip()
@@ -84,7 +84,10 @@ def _parse_format1(text: str) -> list[tuple]:
 def _parse_format2(text: str) -> list[tuple]:
     """``<quad><pos_x1><pos_y1><pos_x2><pos_y2></quad><ref>text</ref>``."""
     try:
-        pattern = re.compile(r"<quad><pos_(\d+)><pos_(\d+)><pos_(\d+)><pos_(\d+)></quad><ref>(.*?)</ref>")
+        pattern = re.compile(
+            r"<quad><pos_(\d+)><pos_(\d+)><pos_(\d+)><pos_(\d+)></quad><ref>(.*?)</ref>",
+            flags=re.DOTALL,
+        )
         matches = pattern.findall(text)
         if not matches:
             print(f"No matches found in text: {text[:100]}...")
