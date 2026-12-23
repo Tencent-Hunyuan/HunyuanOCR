@@ -194,6 +194,12 @@ def is_markdown_table(text: str) -> bool:
     return has_pipe_line and has_separator
 
 
+def _pipe_cells(line: str) -> list[str]:
+    # 只去掉两侧各一个边框。相邻的竖线可能表示首列或末列为空。
+    body = line.removeprefix("|").removesuffix("|")
+    return [cell.strip() for cell in body.split("|")]
+
+
 def markdown_to_csv(md_text: str) -> str:
     """Markdown 表格 → 内部 CSV (\\t/\\n 分隔)。"""
     lines = md_text.strip().split("\n")
@@ -206,8 +212,7 @@ def markdown_to_csv(md_text: str) -> str:
             continue
         if re.match(r"^\|[\s\-:]+\|$", line) or ("-" in line and all(c in "-|: " for c in line)):
             continue
-        cells = line.strip("|").split("|")
-        cells = [cell.strip() for cell in cells]
+        cells = _pipe_cells(line)
         csv_rows.append(" \\t ".join(cells))
     return " \\n ".join(csv_rows)
 
@@ -231,8 +236,7 @@ def is_pipe_table(text: str) -> bool:
     for ln in data_lines:
         if "|" not in ln:
             continue
-        body = ln.strip("|").strip()
-        col_counts.append(len(body.split("|")))
+        col_counts.append(len(_pipe_cells(ln)))
 
     if len(col_counts) < max(2, int(len(data_lines) * 0.7)):
         return False
@@ -257,8 +261,7 @@ def pipe_table_to_csv(text: str) -> str:
             continue
         if "|" not in ln:
             continue
-        body = ln.strip("|").strip()
-        cells = [c.strip() for c in body.split("|")]
+        cells = _pipe_cells(ln)
         if all(not c for c in cells):
             continue
         rows.append(cells)
