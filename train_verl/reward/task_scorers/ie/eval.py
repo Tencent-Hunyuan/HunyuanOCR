@@ -111,10 +111,10 @@ def _evaluate_fields(gt_dict: dict[str, Any], pred_dict: dict[str, Any]) -> dict
     for k in sorted(keys):
         gt_v = gt_dict.get(k, "")
         pr_v = pred_dict.get(k, "")
-        gt_n = _normalize(gt_v)
-        pr_n = _normalize(pr_v)
-        exact = 1 if gt_n == pr_n else 0
-        sim = _similarity(gt_v, pr_v)
+        # A missing key must not match an explicitly blank or null field.
+        present = k in gt_dict and k in pred_dict
+        exact = int(present and _normalize(gt_v) == _normalize(pr_v))
+        sim = _similarity(gt_v, pr_v) if present else 0.0
         n_exact += exact
         sum_sim += sim
         field_records.append(
