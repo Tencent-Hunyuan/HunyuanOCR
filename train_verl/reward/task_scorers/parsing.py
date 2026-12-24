@@ -131,7 +131,8 @@ def simplify_formula(text: str) -> str:
 
 def process_mid_text(text: str) -> str:
     text = text.replace("<|endoftext|>", "")
-    text = text.replace("\n\n", "2")
+    # Keep a paragraph break as one edit, distinct from a recognized digit.
+    text = text.replace("\n\n", "\u2029")
     text = text.replace("\n", "")
     text = simplify_formula(text)
     text = text.replace("\\", "")
@@ -158,8 +159,8 @@ def process_mid_text(text: str) -> str:
 
 
 def calculate_score(text1: str, text2: str) -> float:
-    stripped_text1 = text1.strip("2").strip()
-    stripped_text2 = text2.strip("2").strip()
+    stripped_text1 = text1.strip()
+    stripped_text2 = text2.strip()
     edit_distance = levenshtein_distance(stripped_text1, stripped_text2)
     score = 1 - (
         edit_distance / max(len(stripped_text1), len(stripped_text2))
