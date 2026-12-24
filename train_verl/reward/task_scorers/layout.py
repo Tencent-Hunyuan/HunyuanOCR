@@ -83,15 +83,9 @@ def _parse_layout_hymeta(answer: str) -> list[dict]:
     if not answer:
         return layout_infos
 
-    if "<quad>" in answer and "</quad>" in answer:
-        pattern = r"([^<]*?)<hy-meta><layout>([^<]+)</layout><quad>([^<]+)</quad></hy-meta>"
-    elif "<poly>" in answer and "</poly>" in answer:
-        pattern = r"([^<]*?)<hy-meta><layout>([^<]+)</layout><poly>([^<]+)</poly></hy-meta>"
-    else:
-        return layout_infos
-
-    matches: list[tuple[str, str, str]] = re.findall(pattern, answer)
-    for text_content, category, coord_str in matches:
+    # Each box may use either tag. Require its closing tag to match.
+    pattern = r"([^<]*?)<hy-meta><layout>([^<]+)</layout><(?P<tag>quad|poly)>([^<]+)</(?P=tag)></hy-meta>"
+    for text_content, category, _, coord_str in re.findall(pattern, answer):
         text_content = text_content.strip()
         location = _parse_coordinates(coord_str)
         if location and len(location) >= 4:
