@@ -94,6 +94,19 @@ class TestSpottingReward(unittest.TestCase):
     def _reward(self, response):
         return spotting.process_spotting_task(response, self.REF)["reward"]
 
+    def test_comparisons_are_not_removed_as_tags(self):
+        for text in ("A < 15 and B > 4", "A<15,B>4"):
+            with self.subTest(text=text):
+                box = "(1,1),(99,99)"
+                ref = text + box
+                wrong = text.replace("15", "21") + box
+                self.assertLess(spotting.process_spotting_task(wrong, ref)["reward"], 1.0)
+                self.assertLess(spotting.process_spotting_task("A4" + box, ref)["reward"], 1.0)
+
+    def test_markup_around_comparisons_still_normalizes(self):
+        text = '<ref class="key">A & B</ref><br/> x < 2 and y > 1'
+        self.assertEqual(spotting.normalize_text(text), "A&Bx<2andy>1")
+
     def test_detecting_a_parenthesised_region_beats_omitting_it(self):
         # Before the fix the parenthesised region was invisible to the scorer,
         # so omitting it scored a perfect 1.0 while detecting it scored lower --

@@ -10,7 +10,8 @@ from Levenshtein import distance as _lev_distance
 def normalize_text(text: str) -> str:
     """Strip XML-ish tags and whitespace, then normalise a few common
     subscript / chemistry variants used across OCR corpora."""
-    text = re.sub(r"<[^>]+>", "", text)
+    # A comparison such as "x < 2 and y > 1" is not a tag.
+    text = re.sub(r"</?[^\W\d][\w.:-]*(?:\s[^<>]*)?/?>", "", text)
     text = "".join(text.split())
     text = text.replace("₂", "2").replace("₁", "1")
     text = text.replace("O₂", "O2").replace("CO₂", "CO2").replace("H₂O", "H2O")
