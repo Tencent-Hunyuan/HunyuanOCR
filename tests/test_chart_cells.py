@@ -26,6 +26,18 @@ class ChartCellTest(unittest.TestCase):
         self.assertNotEqual(chart["_csv2triples"](left), chart["_csv2triples"](right))
         self.assertIn(("", "A", "10"), chart["_csv2triples"](left))
 
+    def test_escaped_pipe_stays_in_the_row_label(self):
+        for divider in ("|---|---|---|\n", ""):
+            with self.subTest(divider=divider):
+                table = "|Group|A|B|\n" + divider + "|Jan\\|Feb|10|20|\n|Mar|30|40|"
+                expected = r"Group \t A \t B \n Jan|Feb \t 10 \t 20 \n Mar \t 30 \t 40"
+                self.assertEqual(normalize(table), expected)
+                self.assertEqual(chart["_csv2triples"](normalize(table)), chart["_csv2triples"](expected))
+
+    def test_escaped_final_pipe_is_not_an_outer_border(self):
+        self.assertEqual(chart["_pipe_cells"](r"A|B\|"), ["A", "B|"])
+        self.assertEqual(chart["_pipe_cells"](r"|A\||B||"), ["A|", "B", ""])
+
     def test_an_empty_header_keeps_its_column(self):
         compact = "||A|B|\n|Jan|10|20|\n|Feb|30|40|"
         self.assertTrue(chart["is_pipe_table"](compact))

@@ -196,8 +196,10 @@ def is_markdown_table(text: str) -> bool:
 
 def _pipe_cells(line: str) -> list[str]:
     # 只去掉两侧各一个边框。相邻的竖线可能表示首列或末列为空。
-    body = line.removeprefix("|").removesuffix("|")
-    return [cell.strip() for cell in body.split("|")]
+    cells = re.split(r"(?<!\\)\|", line.removeprefix("|"))
+    if len(cells) > 1 and not cells[-1]:
+        cells.pop()
+    return [cell.replace(r"\|", "|").strip() for cell in cells]
 
 
 def markdown_to_csv(md_text: str) -> str:
